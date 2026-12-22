@@ -286,12 +286,12 @@ uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_t
 // vendor request without data stage. Accepted in both modes.
 bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request)
 {
-    if (request->bmRequestType_bit.direction != TUSB_DIR_OUT || request->bRequest != 0x00 || request->wLength != 0) {
+    if (request->bmRequestType_bit.direction != TUSB_DIR_OUT || request->bRequest != 0x00) {
         return false;
     }
     if (stage == CONTROL_STAGE_SETUP) {
         trance_command(request->wValue, request->wIndex);
-        return tud_control_status(rhport, request);
+        return tud_control_xfer(rhport, request, NULL, 0); // no data stage, exactly like the original firmware
     }
     return true;
 }
