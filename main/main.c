@@ -20,8 +20,7 @@ static const char *TAG = "rezbt";
 #define PRODUCT_ID 0x064F
 
 const uint8_t hid_report_descriptor[] = {
-    TUD_HID_REPORT_DESC_GENERIC_INOUT(8)
-};
+    TUD_HID_REPORT_DESC_GENERIC_INOUT(8)};
 
 /************* overrideable calls ****************/
 
@@ -61,7 +60,6 @@ void processCommand(const uint8_t *data, uint16_t length)
     setVibrate(vibration_level);
 }
 
-
 /************* TinyUSB descriptors ****************/
 
 const char *hid_string_descriptor[5] = {
@@ -88,28 +86,27 @@ static const tusb_desc_device_t hid_device_descriptor = {
     .iManufacturer = 1,
     .iProduct = 2,
     .iSerialNumber = 3,
-    .bNumConfigurations = 1
-};
+    .bNumConfigurations = 1};
 
 /********* TinyUSB callbacks ***************/
 
 bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request)
 {
-    ESP_LOGD(TAG, "tud_vendor_control_xfer_cb >> bmRequestType: 0x%02X, bRequest: 0x%02X, wValue: 0x%04X, wIndex: 0x%04X, wLength: %u", 
+    ESP_LOGD(TAG, "tud_vendor_control_xfer_cb >> bmRequestType: 0x%02X, bRequest: 0x%02X, wValue: 0x%04X, wIndex: 0x%04X, wLength: %u",
              request->bmRequestType, request->bRequest, request->wValue, request->wIndex, request->wLength);
 
-    if (request->bmRequestType_bit.type == TUSB_REQ_TYPE_VENDOR && 
-        stage == CONTROL_STAGE_SETUP && 
-        (request->bmRequestType == 0x41 || request->bmRequestType == 0x40) && 
+    if (request->bmRequestType_bit.type == TUSB_REQ_TYPE_VENDOR &&
+        stage == CONTROL_STAGE_SETUP &&
+        (request->bmRequestType == 0x41 || request->bmRequestType == 0x40) &&
         request->bRequest == 0x00)
     {
         uint16_t value = request->wValue;
         uint16_t index = request->wIndex;
 
         uint8_t data[4] = {
-            (uint8_t)(value & 0xFF),         // wValue low byte
+            (uint8_t)(value & 0xFF),          // wValue low byte
             (uint8_t)((value & 0xFF00) >> 8), // wValue high byte
-            (uint8_t)(index & 0xFF),         // wIndex low byte
+            (uint8_t)(index & 0xFF),          // wIndex low byte
             (uint8_t)((index & 0xFF00) >> 8)  // wIndex high byte
         };
 
@@ -128,7 +125,7 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
 
 void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type, uint8_t const *buffer, uint16_t bufsize)
 {
-    ESP_LOGD(TAG, "tud_hid_set_report_cb >> instance: %u, report_id: %u, report_type: %u, bufsize: %u", 
+    ESP_LOGD(TAG, "tud_hid_set_report_cb >> instance: %u, report_id: %u, report_type: %u, bufsize: %u",
              instance, report_id, report_type, bufsize);
     if (bufsize >= 8)
     {
@@ -169,13 +166,16 @@ typedef enum
     LED_GAME,
     LED_ONETIME_EFFECT_GAME_DIRECT,
     LED_ONETIME_EFFECT_GAME_FADE,
+    LED_ONETIME_EFFECT_GAME_MANUAL,
     LED_OFF
 } LMode;
 
 typedef enum
 {
     GAME_DIRECT,
-    GAME_FADE
+    GAME_FADE,
+    GAME_MANUAL_PULSE_1,
+    GAME_MANUAL_PULSE_2
 } GMode;
 
 // LED Strip Configuration
@@ -213,38 +213,52 @@ void updateLED()
                 led_strip_clear(strip);
             break;
         case LED_GAME:
-            {
-                uint8_t red = gameVibrationSpeed * 0.3;
-                uint8_t green = gameLedValue * 30;
-                led_strip_clear(strip);
-                led_strip_set_pixel(strip, 0, red, green, 0);
-            }
-            break;
+        {
+            uint8_t red = gameVibrationSpeed * 0.3;
+            uint8_t green = gameLedValue * 30;
+            led_strip_clear(strip);
+            led_strip_set_pixel(strip, 0, red, green, 0);
+        }
+        break;
         case LED_ONETIME_EFFECT_GAME_DIRECT:
+        {
+            for (uint8_t i = 0; i < 3; ++i)
             {
-                for (uint8_t i = 0; i < 3; ++i)
-                {
-                    led_strip_clear(strip);
-                    led_strip_refresh(strip);
-                    vTaskDelay(pdMS_TO_TICKS(30));
-                    led_strip_set_pixel(strip, 0, 255, 0, 0);
-                    led_strip_refresh(strip);
-                    vTaskDelay(pdMS_TO_TICKS(30));
-                }
-                ledMode = LED_GAME;
+                led_strip_clear(strip);
+                led_strip_refresh(strip);
+                vTaskDelay(pdMS_TO_TICKS(30));
+                led_strip_set_pixel(strip, 0, 255, 0, 0);
+                led_strip_refresh(strip);
+                vTaskDelay(pdMS_TO_TICKS(30));
             }
-            break;
+            ledMode = LED_GAME;
+        }
+        break;
         case LED_ONETIME_EFFECT_GAME_FADE:
+        {
+            for (uint8_t r = 255; r > 0; r -= 5)
             {
-                for (uint8_t r = 255; r > 0; r -=5)
-                {
-                    led_strip_set_pixel(strip, 0, r, 0, 0);
-                    led_strip_refresh(strip);
-                    vTaskDelay(pdMS_TO_TICKS(10));
-                }
-                ledMode = LED_GAME;
+                led_strip_set_pixel(strip, 0, r, 0, 0);
+                led_strip_refresh(strip);
+                vTaskDelay(pdMS_TO_TICKS(10));
             }
-            break;
+            ledMode = LED_GAME;
+        }
+        break;
+        case LED_ONETIME_EFFECT_GAME_MANUAL:
+        {
+            for (uint8_t i = 0; i < 3; ++i)
+            {
+                led_strip_clear(strip);
+                led_strip_refresh(strip);
+                vTaskDelay(pdMS_TO_TICKS(30));
+                led_strip_set_pixel(strip, 0, 255, 255, 255);
+                led_strip_refresh(strip);
+                vTaskDelay(pdMS_TO_TICKS(30));
+            }
+            ledMode = LED_GAME;
+        }
+        break;
         default:
             led_strip_clear(strip);
             break;
@@ -253,7 +267,6 @@ void updateLED()
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
-
 
 void setVibrate(uint8_t speed)
 {
@@ -284,8 +297,7 @@ void setup_led_strip()
         .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGB, // The color order of the strip: GRB
         .flags = {
             .invert_out = false, // don't invert the output signal
-        }
-    };
+        }};
 
     // LED strip backend configuration: RMT
     led_strip_rmt_config_t rmt_config = {
@@ -294,8 +306,7 @@ void setup_led_strip()
         .mem_block_symbols = 64,               // the memory size of each RMT channel, in words (4 bytes)
         .flags = {
             .with_dma = false, // DMA feature is available on chips like ESP32-S3/P4
-        }
-    };
+        }};
 
     ESP_ERROR_CHECK(led_strip_new_rmt_device(&strip_config, &rmt_config, &strip));
     led_strip_clear(strip);
@@ -349,6 +360,18 @@ static void button_event_mode(void *arg, void *data)
         gameMode = GAME_FADE;
         ledMode = LED_ONETIME_EFFECT_GAME_FADE;
     }
+    else if (gameMode == GAME_FADE)
+    {
+        ESP_LOGI(TAG, "Changing game mode to MANUAL Pulse 1");
+        gameMode = GAME_MANUAL_PULSE_1;
+        ledMode = LED_ONETIME_EFFECT_GAME_MANUAL;
+    }
+    else if (gameMode == GAME_MANUAL_PULSE_1)
+    {
+        ESP_LOGI(TAG, "Changing game mode to MANUAL Pulse 2");
+        gameMode = GAME_MANUAL_PULSE_2;
+        ledMode = LED_ONETIME_EFFECT_GAME_MANUAL;
+    }
     else
     {
         ESP_LOGI(TAG, "Changing game mode to DIRECT");
@@ -375,7 +398,8 @@ void app_main()
 
     // Initialize NVS
     esp_err_t ret = nvs_flash_init();
-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND)
+    {
         ESP_ERROR_CHECK(nvs_flash_erase());
         ret = nvs_flash_init();
     }
@@ -430,12 +454,32 @@ void app_main()
 
     while (1)
     {
-        if (gameMode == GAME_FADE && gameVibrationSpeed > 0)
+        switch (gameMode)
         {
-            --gameVibrationSpeed;
+        case GAME_FADE:
+        {
             if (gameVibrationSpeed > 0)
+            {
                 --gameVibrationSpeed;
-            setVibrate(gameVibrationSpeed);
+                if (gameVibrationSpeed > 0)
+                    --gameVibrationSpeed;
+                setVibrate(gameVibrationSpeed);
+            }
+        }
+        break;
+        case GAME_MANUAL_PULSE_1:
+        {
+            setVibrate(gameVibrationSpeed == 0 ? 255 : 0);
+            vTaskDelay(pdMS_TO_TICKS(490));
+        }
+        break;
+        case GAME_MANUAL_PULSE_2:
+        {
+            setVibrate(gameVibrationSpeed == 0 ? 255 : 0);
+            vTaskDelay(pdMS_TO_TICKS(140));
+        }
+        break;
+        default:
         }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
