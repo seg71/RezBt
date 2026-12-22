@@ -25,7 +25,8 @@ on a PC.
 ## Devices
 
 Up to four Amorelie devices are connected at the same time and all get the same vibration. The dongle searches as long as none
-is connected, so just switch the device on; it buzzes shortly when it is found.
+is connected, so just switch the device on; it buzzes shortly when it is found. If a device is lost, the dongle
+searches for a minute to pick it up again. The battery charge of each device is read and shown in the companion app.
 
 ## LED and button
 
@@ -45,15 +46,49 @@ The boot button:
 
 ## Windows companion app
 
-`RezBt.exe` on the dongle's drive controls the dongle (a drop-down selects one if several are plugged in):
+`RezBt.exe` on the dongle's drive controls the dongle. It is a single file of about 90 KB that needs no installation
+and no driver; start it straight from the drive or copy it anywhere.
 
-* **Manual** – a slider sets the strength.
-* **Follow sound** – the vibration follows what the PC plays: all system sound, or a single application
-  (Windows 10 version 2004 or later). It can react to the bass, to beats, to bass plus beats, or to everything.
+![RezBt companion app](docs/app.png)
 
-Nothing vibrates until *Start* is pressed, and the dongle stops by itself if the app goes away. Settings, the chosen
-dongle and known devices are kept in `%APPDATA%\RezBt\settings.ini`. `RezBt.exe --list`, `--vibrate 50`, `--audio`,
-`--ps2` and `--bootloader` are available for scripts.
+**Dongle and devices**
+
+* **Dongle** – a drop-down selects the dongle if several are plugged in. The choice is remembered.
+* **Devices** – the devices connected to that dongle with their battery charge, e.g. `Joy Move 97 %`. All of them
+  get the same vibration.
+* **Search for devices** opens a 20 second window to add another device, **Disconnect devices** drops all of them.
+
+**Vibration**
+
+* **Manual** – the Intensity slider sets the strength.
+* **Follow sound** – the vibration follows what the PC plays.
+  * **Sound source** – all system sound, or a single application (Windows 10 version 2004 or later). The list
+    refreshes by itself, so a program started later shows up within a couple of seconds.
+  * **React to** – *Bass* (the low frequencies only), *Beats* (short pulses on drum hits), *Bass + beats*, or
+    *Everything* (the overall loudness).
+
+| Slider | Effect |
+| --- | --- |
+| Intensity | upper limit of the vibration strength |
+| Sensitivity | gain on the sound level, x 0.25 to x 4; raise it for quiet sources |
+| Smoothing | how quickly the vibration follows the sound; low is snappy, high is soft |
+| Minimum | strength that is kept while sound is playing, so quiet passages do not drop out |
+
+The Output bar shows what is sent to the devices. Nothing vibrates until *Start* is pressed, and the dongle stops by
+itself within two seconds if the app is closed, crashes or the PC goes to sleep.
+
+Settings, the chosen dongle, the window position and the known devices are kept in `%APPDATA%\RezBt\settings.ini`.
+
+**Command line**, for scripts:
+
+| Command | Effect |
+| --- | --- |
+| `RezBt.exe --list` | show the dongle, its firmware version and its devices |
+| `RezBt.exe --vibrate 0-100` | vibrate for a second |
+| `RezBt.exe --scan` | search for additional devices |
+| `RezBt.exe --audio [app.exe]` | print sound levels for five seconds |
+| `RezBt.exe --ps2` | switch the dongle to Trance Vibrator mode |
+| `RezBt.exe --bootloader` | restart the dongle for a firmware update |
 
 ## Building
 
@@ -74,6 +109,7 @@ it is in PC mode; a serial port appears. Re-plug it afterwards.
 | `main/` | firmware: game modes and button (`main.c`), both USB personalities (`usb_device.c`), LED |
 | `components/toy_connector/` | BLE connection to the devices |
 | `pcapp/` | Windows companion app (plain C, Win32) |
+| `docs/` | screenshot for this readme |
 | `tools/` | build scripts, drive image generator, legacy Trance Vibrator test scripts |
 
 The STL folder contains a 3d printable case for the device that exposes the LED and allows pressing the boot button.
