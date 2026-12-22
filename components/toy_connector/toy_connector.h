@@ -1,51 +1,41 @@
-// toy_connector.h
-
-#ifndef TOY_CONNECTOR_H
-#define TOY_CONNECTOR_H
+// BLE central that connects to Amorelie Joy toys and forwards a vibration
+// strength to all of them.
+#pragma once
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "esp_err.h"
 
-typedef struct ToyConnector ToyConnector;
+#define TOY_CONNECTOR_MAX_TOYS 4
+#define TOY_BATTERY_UNKNOWN     0xFF
 
-/**
- * @brief Initialize the ToyConnector instance.
- *
- * This function initializes the BLE controller, Bluedroid stack, and registers necessary callbacks.
- *
- * @return Pointer to the initialized ToyConnector instance, or NULL on failure.
- */
-ToyConnector* toy_connector_init(void);
-
-/**
- * @brief Start the BLE pairing process.
- *
- * This function initiates the BLE pairing by starting the scanning process
- * and waits for the pairing to complete or timeout.
- *
- * @return true if pairing was successful, false otherwise.
- */
-bool toy_connector_start_pairing_process(void);
+typedef struct {
+    uint8_t address[6];
+    uint16_t model;  // e.g. 0x4D02 for the Joy Move
+    uint8_t battery; // charge in percent, TOY_BATTERY_UNKNOWN until the toy reported it
+} toy_info_t;
 
 /**
- * @brief Set the vibration intensity of the device.
- *
- * This function writes the desired vibration intensity to the RX characteristic
- * of the device. The intensity is mapped from a range of 0-100 to 0-255.
- *
- * @param toy Pointer to the initialized ToyConnector instance.
- * @param intensity Vibration intensity (0-100).
+ * Start the BLE stack. Scanning starts on its own and keeps running as long
+ * as no toy is connected, so toys are picked up whenever they are switched on.
  */
-void toy_connector_vibrate(ToyConnector* toy, uint8_t intensity);
+esp_err_t toy_connector_init(void);
+
+/** Open a 20 s pairing window to connect additional toys. */
+void toy_connector_start_scan(void);
+
+/** Drop all connections (scanning restarts automatically). */
+void toy_connector_disconnect_all(void);
+
+bool toy_connector_is_scanning(void);
+
+/** Fill `toys` with up to `max` connected toys, returns how many are connected. */
+int toy_connector_get_toys(toy_info_t *toys, int max);
 
 /**
- * @brief Deinitialize the ToyConnector instance.
+ * Set the vibration strength (0-255) of all connected toys.
  *
- * This function disconnects from the device, unregisters callbacks,
- * disables the BLE stack, and frees allocated resources.
- *
- * @param toy Pointer to the initialized ToyConnector instance.
+ * Cheap to call often: only changes are transmitted and a new value is only
+ * sent once the toy acknowledged the previous one, so the latest value wins.
  */
-void toy_connector_deinit(ToyConnector* toy);
-
-#endif // TOY_CONNECTOR_H
+void toy_connector_vibrate(uint8_t strength);

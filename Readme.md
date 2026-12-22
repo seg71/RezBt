@@ -9,14 +9,73 @@ A recreation of the Playstation 2 (PS2) Trance Vibrator for the game Rez that co
 Implemented using esp-idf for the Waveshare ESP32-S3-Zero:
 https://www.waveshare.com/esp32-s3-zero.htm
 
-The code makes use of the onboard LED for showing changes and bluetooth pairing status.
+## Two USB modes
 
-Additionally the boot button is used to support the following functions:
-* Long press to restart the pairing mode
-* Press once to toggle the game mode:
-  * Direct: Will keep the last received vibration strength (like the original device)
-  * Fade: Will ignore any "off" signal from the game and instead fade out the current vibration level
- 
+The dongle works out by itself what it is plugged into:
+
+* **PlayStation 2** – it is the ASCII Trance Vibrator (`0B49:064F`) that Rez expects.
+* **PC** – it becomes a *RezBt Controller* (`303A:4006`): a control interface for the companion app plus a small
+  read-only drive that contains that app (`RezBt.exe`) – no installation, no driver.
+
+It always starts as the Trance Vibrator. A PC gives itself away while it enumerates the device (it asks for USB 2.0
+descriptors and loads a HID driver, a PS2 does neither); the dongle then reconnects in PC mode about half a second
+later. Double-clicking the button switches the mode by hand, e.g. to use the old Trance Vibrator scripts in `tools/`
+on a PC.
+
+## Devices
+
+Up to four Amorelie devices are connected at the same time and all get the same vibration. The dongle searches as long as none
+is connected, so just switch the device on; it buzzes shortly when it is found.
+
+## LED and button
+
+| LED | Meaning |
+| --- | --- |
+| blinking | searching for devices |
+| steady blue / turquoise | device connected, PS2 mode / PC mode |
+| red, green | vibration strength / LED bits sent by the game |
+
+The boot button:
+* Press once to switch the game mode (the LED flashes 1-4 times):
+  1. Direct: keeps the last received vibration strength (like the original device)
+  2. Fade: ignores any "off" signal from the game and fades out the current vibration instead
+  3. Slow pulse and 4. fast pulse: pulse without a game
+* Double-click to switch between PS2 and PC mode by hand
+* Long press to search for additional devices for 20 seconds
+
+## Windows companion app
+
+`RezBt.exe` on the dongle's drive controls the dongle (a drop-down selects one if several are plugged in):
+
+* **Manual** – a slider sets the strength.
+* **Follow sound** – the vibration follows what the PC plays: all system sound, or a single application
+  (Windows 10 version 2004 or later). It can react to the bass, to beats, to bass plus beats, or to everything.
+
+Nothing vibrates until *Start* is pressed, and the dongle stops by itself if the app goes away. Settings, the chosen
+dongle and known devices are kept in `%APPDATA%\RezBt\settings.ini`. `RezBt.exe --list`, `--vibrate 50`, `--audio`,
+`--ps2` and `--bootloader` are available for scripts.
+
+## Building
+
+Everything needed (ESP-IDF 5.5.2, compilers, Python) is downloaded into the git-ignored `.buildtools/` folder; only
+git has to be installed.
+
+```
+powershell -ExecutionPolicy Bypass -File tools\setup.ps1      # once, about 3 GB
+powershell -ExecutionPolicy Bypass -File tools\build.ps1      # Windows app, then firmware + drive image
+powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Port COMx
+```
+
+The board has no USB-serial chip. To flash it, hold BOOT while plugging it in, or run `RezBt.exe --bootloader` while
+it is in PC mode; a serial port appears. Re-plug it afterwards.
+
+| Folder | Content |
+| --- | --- |
+| `main/` | firmware: game modes and button (`main.c`), both USB personalities (`usb_device.c`), LED |
+| `components/toy_connector/` | BLE connection to the devices |
+| `pcapp/` | Windows companion app (plain C, Win32) |
+| `tools/` | build scripts, drive image generator, legacy Trance Vibrator test scripts |
+
 The STL folder contains a 3d printable case for the device that exposes the LED and allows pressing the boot button.
 
 The implementation currently supports the following amorelie devices:

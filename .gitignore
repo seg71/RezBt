@@ -1,0 +1,13 @@
+# Local toolchains, SDKs and caches (see tools/setup.ps1)
+.buildtools/
+
+# Build output
+build/
+pcapp/build/
+managed_components/
+sdkconfig
+sdkconfig.old
+
+# Editor / machine specific
+.vscode/
+__pycache__/
